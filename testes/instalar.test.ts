@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { comandoDoFiltro, comOficina, mudarAjustes, semOficina } from '../src/instalar.ts';
+import { comandoDoFiltro, comOficina, mudarAjustes, semOficina, situacaoDosAvisos } from '../src/instalar.ts';
 import { EVENTOS } from '../src/regras.ts';
 
 const PRINCIPAL = fileURLToPath(new URL('../src/principal.ts', import.meta.url));
@@ -49,6 +49,18 @@ test('guarda cópia antes de mudar e não toca em JSON quebrado', () => {
   fs.writeFileSync(arquivo, '{ // comentário');
   assert.throws(() => mudarAjustes(semOficina), /Não mexi em nada/);
   assert.equal(fs.readFileSync(arquivo, 'utf8'), '{ // comentário');
+});
+
+test('reconhece avisos ligados, desligados e de outra pasta', () => {
+  assert.equal(situacaoDosAvisos(), 'desligados');
+  fs.writeFileSync(arquivo, JSON.stringify(meus));
+  assert.equal(situacaoDosAvisos(), 'desligados');
+  mudarAjustes((a) => comOficina(a, comandoDoFiltro()));
+  assert.equal(situacaoDosAvisos(), 'ligados');
+  mudarAjustes((a) => comOficina(a, comandoDoFiltro().replace('/src/', '/pasta-velha/src/')));
+  assert.equal(situacaoDosAvisos(), 'outra-pasta');
+  fs.writeFileSync(arquivo, '{');
+  assert.equal(situacaoDosAvisos(), 'ilegivel');
 });
 
 test('comandos de projeto e avulsas', () => {

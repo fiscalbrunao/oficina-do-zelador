@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Oficina } from './estado.ts';
-import { consultar, traduzir } from './listagem.ts';
+import { situacaoDosAvisos } from './instalar.ts';
+import { consultar, ErroDaListagem, pastasIgnoradas, traduzir, type Falha } from './listagem.ts';
 import { validarEvento, type Config } from './regras.ts';
 
 const TAMANHO_MAXIMO = 4096;
@@ -47,11 +48,14 @@ export async function abrirColetor({ lerConfig, consultarListagem = consultar, a
   const oficina = new Oficina();
   const telas = new Set<ServerResponse>();
   let porta = portaPedida;
-  let listagemOk: boolean | null = null;
+  /** O que a tela precisa para explicar uma oficina vazia. */
+  const saude = { avisos: situacaoDosAvisos(), falha: null as Falha | null, ignoradas: 0, ultimoAviso: null as number | null };
+  let falhasSeguidas = 0;
   let ultimo = '';
 
+  const retrato = () => JSON.stringify({ saude, sessoes: oficina.retrato() });
   const publicar = () => {
-    const dados = JSON.stringify({ listagemOk, sessoes: oficina.retrato() });
+    const dados = retrato();
     if (dados === ultimo) return;
     ultimo = dados;
     for (const tela of telas) tela.write(`data: ${dados}\n\n`);
@@ -74,6 +78,8 @@ export async function abrirColetor({ lerConfig, consultarListagem = consultar, a
       try { valor = JSON.parse(Buffer.concat(partes).toString('utf8')); } catch { return fim(400); }
       const evento = validarEvento(valor);
       if (!evento) return fim(400);
+      if (saude.ultimoAviso === null) avisar('Primeiro aviso do Claude recebido.');
+      saude.ultimoAviso = Date.now();
       oficina.receber(evento, Date.now());
       publicar();
       fim(204);
@@ -82,7 +88,7 @@ export async function abrirColetor({ lerConfig, consultarListagem = consultar, a
 
   const transmitir = (pedido: IncomingMessage, resposta: ServerResponse) => {
     resposta.writeHead(200, { ...PROTECOES, 'content-type': 'text/event-stream' });
-    resposta.write(`data: ${JSON.stringify({ listagemOk, sessoes: oficina.retrato() })}\n\n`);
+    resposta.write(`data: ${retrato()}\n\n`);
     telas.add(resposta);
     pedido.on('close', () => telas.delete(resposta));
   };
@@ -132,13 +138,22 @@ export async function abrirColetor({ lerConfig, consultarListagem = consultar, a
     const consultadaEm = Date.now();
     try {
       const saida = await consultarListagem();
-      oficina.conciliar(traduzir(saida, lerConfig()), consultadaEm, Date.now());
-      if (listagemOk === false) avisar('A listagem do Claude voltou a funcionar.');
-      listagemOk = true;
+      const config = lerConfig();
+      oficina.conciliar(traduzir(saida, config), consultadaEm, Date.now());
+      saude.ignoradas = pastasIgnoradas(saida, config).length;
+      if (saude.falha) avisar('A listagem do Claude voltou a funcionar.');
+      saude.falha = null;
+      falhasSeguidas = 0;
     } catch (erro) {
-      if (listagemOk !== false) avisar(`Sem a listagem do Claude: ${(erro as Error).message}. Sigo só com os avisos.`);
-      listagemOk = false;
+      falhasSeguidas += 1;
+      // Uma falha isolada acontece, por exemplo enquanto o Claude se atualiza.
+      if (falhasSeguidas === 2) {
+        const falha = erro instanceof ErroDaListagem ? erro : new ErroDaListagem('falhou');
+        saude.falha = falha.falha;
+        avisar(`Não consegui listar as conversas do Claude (${falha.falha}). Sigo só com os avisos. ${falha.detalhe}`);
+      }
     }
+    saude.avisos = situacaoDosAvisos();
     publicar();
     if (aberto) proxima = setTimeout(rodada, oficina.movimentada ? RITMO.movimentada : RITMO.calma);
   };

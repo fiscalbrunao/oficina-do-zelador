@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { traduzir } from '../src/listagem.ts';
+import { pastasIgnoradas, traduzir } from '../src/listagem.ts';
 import { apelidar, filtrar, type Config } from '../src/regras.ts';
 import { abrirColetor, chaveDaTela, type Coletor } from '../src/servidor.ts';
 
@@ -109,6 +109,12 @@ test('a listagem entende espera e tolera novidades', () => {
   assert.deepEqual(traduzir('[null, 3, {}]', config), []);
   assert.throws(() => traduzir('{}', config));
   assert.throws(() => traduzir('segredo do cliente', config), (e: Error) => !e.message.includes('segredo'));
+});
+
+test('texto extra em volta da lista não atrapalha, e pastas de fora são contadas', () => {
+  assert.equal(traduzir(`Aviso: [nova versão]\n${listada()}\nFim`, config).length, 1);
+  assert.deepEqual(pastasIgnoradas(listada({ cwd: '/outra' }), config), ['/outra']);
+  assert.deepEqual(pastasIgnoradas(listada(), config), []);
 });
 
 // ---------- filtro como processo, do jeito que o Claude chama ----------

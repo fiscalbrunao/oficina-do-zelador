@@ -1,12 +1,16 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { arquivoDoClaude, comandoDoFiltro, comOficina, mudarAjustes, semOficina } from './instalar.ts';
+import { createInterface } from 'node:readline/promises';
+import { arquivoDoClaude, comandoDoFiltro, comOficina, mudarAjustes, semOficina, situacaoDosAvisos } from './instalar.ts';
+import { consultar, ErroDaListagem, pastasIgnoradas, traduzir } from './listagem.ts';
 import { arquivoDaConfig, AVULSAS, configNova, gravarConfig, lerConfig, mesmaPasta, TAMANHO_APELIDO, type Config } from './regras.ts';
 import { abrirColetor, chaveDaTela } from './servidor.ts';
 
 const AJUDA = `Oficina do Zelador
 
   node src/principal.ts                                    abre a oficina
+  node src/principal.ts --abrir                            idem, e já abre o navegador
   node src/principal.ts instalar                           liga os avisos no Claude Code
   node src/principal.ts remover                            desliga os avisos
   node src/principal.ts projeto <pasta> <apelido>          mostra um projeto
@@ -14,6 +18,7 @@ const AJUDA = `Oficina do Zelador
                                                            idem, com o nome da conversa
   node src/principal.ts tirar <pasta>                      deixa de mostrar um projeto
   node src/principal.ts avulsas sim|nao                    conversas do app sem projeto
+  node src/principal.ts conferir                           procura problemas
   node src/principal.ts lista                              o que está ligado
 
 Não ligue projetos com dados pessoais ou de sistemas da empresa.`;
@@ -31,15 +36,86 @@ function mostrarLista({ avulsas, projetos }: Config) {
   if (projetos.length === 0) console.log('Nenhum projeto ligado.');
 }
 
-async function abrir() {
+function abrirNavegador(endereco: string) {
+  const [programa, ...args] = process.platform === 'win32' ? ['rundll32', 'url.dll,FileProtocolHandler']
+    : [process.platform === 'darwin' ? 'open' : 'xdg-open'];
+  // Se não houver navegador, o endereço continua na tela.
+  spawn(programa!, [...args, endereco], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+}
+
+function ligarAvisos() {
+  const copia = mudarAjustes((a) => comOficina(a, comandoDoFiltro()));
+  console.log(`Avisos ligados em ${arquivoDoClaude()}`);
+  if (copia) console.log(`Cópia do arquivo anterior: ${copia}`);
+  console.log('Valem para as próximas conversas do Claude Code.');
+}
+
+async function perguntar(texto: string): Promise<boolean> {
+  if (!process.stdin.isTTY) return false;
+  const leitor = createInterface({ input: process.stdin, output: process.stdout });
+  try { return /^s/i.test((await leitor.question(`${texto} (S/N) `)).trim()); } finally { leitor.close(); }
+}
+
+const EXPLICACOES = {
+  'nao-encontrado': 'não achei o programa "claude" neste PC',
+  demorou: 'o comando demorou mais de 20 segundos',
+  formato: 'a resposta veio num formato que não conheço',
+  falhou: 'o comando deu erro',
+};
+
+/** Procura o que deixaria a oficina vazia. Com `corrigir`, arruma o que puder. */
+async function conferir(corrigir: boolean) {
+  const config = configOuNova();
+  const avisos = situacaoDosAvisos();
+  if (avisos === 'ligados') console.log('[ok] Avisos do Claude ligados.');
+  else if (avisos === 'ilegivel') console.log(`[!!] Não consegui ler ${arquivoDoClaude()}`);
+  else if (corrigir && avisos === 'outra-pasta') {
+    // Você já tinha ligado: só o endereço ou a lista de avisos ficou velha.
+    console.log('[ok] Os avisos estavam desatualizados. Corrigindo.');
+    ligarAvisos();
+  } else {
+    console.log(avisos === 'outra-pasta' ? '[!!] Os avisos são de outra pasta ou versão da Oficina.' : '[!!] Os avisos do Claude estão desligados.');
+    if (corrigir && await perguntar('Posso ligar agora? Guardo uma cópia da configuração antes.')) ligarAvisos();
+    else console.log('     Para ligar: node src/principal.ts instalar');
+  }
+
+  try {
+    const saida = await consultar();
+    const ligadas = traduzir(saida, config).length;
+    const ignoradas = [...new Set(pastasIgnoradas(saida, config))];
+    console.log(`[ok] Listagem do Claude funcionando. Conversas acompanhadas: ${ligadas}.`);
+    for (const pasta of ignoradas) console.log(`[--] Há conversa aberta numa pasta que a Oficina não acompanha:\n     ${pasta}`);
+    if (ignoradas.length > 0) console.log('     Para acompanhar: node src/principal.ts projeto "a pasta acima" "Apelido"');
+  } catch (erro) {
+    if (!(erro instanceof ErroDaListagem)) throw erro;
+    console.log(`[!!] Não consegui listar as conversas do Claude: ${EXPLICACOES[erro.falha]}.`);
+    if (erro.detalhe) console.log(`     ${erro.detalhe}`);
+  }
+  if (!config.avulsas) console.log('[--] As conversas avulsas do app estão desligadas.');
+  console.log('');
+}
+
+async function abrir(comNavegador: boolean) {
   const config = configOuNova();
   try {
     const { porta, fechar } = await abrirColetor({ lerConfig, avisar: console.log });
-    console.log(`Oficina aberta: http://127.0.0.1:${porta}/?chave=${chaveDaTela(config.token)}`);
-    console.log('Esse endereço é só seu, não compartilhe. Ctrl+C fecha.');
+    const endereco = `http://127.0.0.1:${porta}/?chave=${chaveDaTela(config.token)}`;
+    if (comNavegador) {
+      // Sem mostrar a chave, para esta janela poder ser copiada sem susto.
+      abrirNavegador(endereco);
+      console.log(`Oficina aberta no navegador: http://127.0.0.1:${porta}`);
+    } else console.log(`Oficina aberta: ${endereco}\nEsse endereço é só seu, não compartilhe.`);
+    console.log('Deixe esta janela aberta. Ctrl+C fecha a Oficina.');
     process.once('SIGINT', () => { void fechar().then(() => process.exit(0)); });
   } catch (erro) {
     if ((erro as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw erro;
+    if (comNavegador) {
+      // Sem a chave: não dá para ter certeza de que é a Oficina que está nessa porta.
+      abrirNavegador(`http://127.0.0.1:${config.porta}/`);
+      console.log('A Oficina já estava aberta em outra janela, então só abri a página.');
+      console.log('Se ela acabou de ser atualizada, feche as duas janelas e abra de novo.');
+      return;
+    }
     throw new Error(`A porta ${config.porta} já está em uso. A Oficina já está aberta em outra janela?`);
   }
 }
@@ -49,14 +125,12 @@ function executar([comando, ...resto]: string[]): void | Promise<void> {
   const [primeiro, segundo] = resto.filter((r) => !r.startsWith('--'));
   if (opcoes.some((o) => o !== '--descricao')) throw new Error(`Opção desconhecida.\n\n${AJUDA}`);
   switch (comando) {
-    case undefined: return abrir();
+    case undefined: return abrir(false);
+    case '--abrir': return conferir(true).then(() => abrir(true));
+    case 'conferir': return conferir(false);
     case 'instalar': {
       configOuNova();
-      const copia = mudarAjustes((a) => comOficina(a, comandoDoFiltro()));
-      console.log(`Avisos ligados em ${arquivoDoClaude()}`);
-      if (copia) console.log(`Cópia do arquivo anterior: ${copia}`);
-      console.log('Valem para as próximas sessões do Claude Code.');
-      return;
+      return ligarAvisos();
     }
     case 'remover': {
       const copia = mudarAjustes(semOficina);

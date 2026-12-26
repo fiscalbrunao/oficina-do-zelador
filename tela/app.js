@@ -109,7 +109,10 @@ function falar(sessoes, esperando) {
     const nomes = juntar.format([...new Set(esperando.map((s) => s.projeto))]);
     return `${esperando.length === 1 ? 'Tem uma bancada' : `Tem ${esperando.length} bancadas`} esperando você: ${nomes}.`;
   }
-  if (sessoes.length === 0) return 'Oficina vazia. As conversas ligadas aparecem aqui assim que começarem.';
+  if (sessoes.length === 0) {
+    if (saude.ignoradas === 0) return 'Oficina vazia. Comece uma conversa no Claude e ela aparece aqui.';
+    return `Nenhuma bancada em uso. Há ${saude.ignoradas === 1 ? 'uma conversa aberta' : `${saude.ignoradas} conversas abertas`} em pasta que eu não acompanho.`;
+  }
   if (quantos('falhou') > 0) return 'Ninguém espera você, mas um trabalho falhou.';
   const ativos = quantos('trabalhando') + quantos('chegando');
   if (ativos > 0) return `Tudo em andamento: ${ativos} trabalhando.`;
@@ -192,16 +195,33 @@ function atualizarSeverino(sessoes) {
 const avisar = (texto) => escrever($('aviso'), texto);
 
 let atuais = [];
+let saude = { avisos: 'ligados', falha: null, ignoradas: 0, ultimoAviso: null };
+const FALHAS = {
+  'nao-encontrado': 'não achei o programa "claude" neste PC', demorou: 'o comando demorou demais',
+  formato: 'a resposta veio num formato que não conheço', falhou: 'o comando deu erro',
+};
+function problemas() {
+  const lista = [];
+  if (saude.avisos !== 'ligados') lista.push('Os avisos do Claude não estão ligados, então ninguém aparece trabalhando. Feche a janela da Oficina e abra pelo Abrir Oficina.cmd.');
+  if (saude.falha) lista.push(`Não consegui listar as conversas do Claude: ${FALHAS[saude.falha]}. Os estados podem demorar a se corrigir.`);
+  return lista.join(' ');
+}
+function mostrarUltimoAviso() {
+  escrever($('ultimo-aviso'), saude.ultimoAviso ? `Último aviso do Claude: ${duracao(Date.now() - saude.ultimoAviso)}.` : 'Nenhum aviso do Claude desde que a Oficina abriu.');
+}
 const folga = new Folga($('canto'), () => !animada);
 
 const fonte = new EventSource('/vivo');
 fonte.onmessage = ({ data }) => {
-  const { sessoes, listagemOk } = JSON.parse(data);
+  const estado = JSON.parse(data);
+  const { sessoes } = estado;
+  saude = estado.saude;
   document.body.classList.remove('sem-contato');
   atuais = sessoes;
   atualizarBancadas(sessoes);
   atualizarSeverino(sessoes);
-  avisar(listagemOk === false ? 'O comando "claude agents" não respondeu. Os estados podem demorar a se corrigir.' : '');
+  avisar(problemas());
+  mostrarUltimoAviso();
 };
 fonte.onerror = () => {
   document.body.classList.add('sem-contato');
@@ -209,6 +229,7 @@ fonte.onerror = () => {
 };
 setInterval(() => {
   atualizarBancadas(atuais);
+  mostrarUltimoAviso();
   for (const e of document.querySelectorAll('[data-desde]')) escrever(e, duracao(Date.now() - Number(e.dataset.desde)));
 }, 1000);
 if (som.ligado) void prepararSom();

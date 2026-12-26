@@ -49,7 +49,8 @@ button[aria-pressed=true]::after { content: ': sim' / ''; }
 .sem-sinal > svg, .saiu > svg { opacity: .5; filter: grayscale(.7); }
 svg .sem-sinal { opacity: .5; }
 
-.cantinho { max-width: 1320px; margin: 0 auto; padding: 20px 16px 56px; }
+.cantinho { max-width: 1320px; margin: 0 auto; padding: 20px 16px 24px; }
+#ultimo-aviso { max-width: 1320px; margin: 0 auto; padding: 0 16px 32px; color: var(--suave); }
 #canto { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; border: 10px solid #5d2d22; border-radius: 8px; overflow: hidden; background: #5d2d22; }
 .gente { position: absolute; inset: 0; }
 .pessoa { position: absolute; left: 0; top: 0; transition: transform linear; }

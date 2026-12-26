@@ -20,6 +20,8 @@ Abra a Oficina e entre no endereço que aparecer. Deixe o terminal aberto:
 node src/principal.ts
 ```
 
+No Windows, dê dois cliques em **Abrir Oficina.cmd**: ele busca a versão nova, abre a Oficina e o navegador. Para ter um ícone na área de trabalho, clique nele com o botão direito, **Mostrar mais opções**, **Enviar para**, **Área de trabalho (criar atalho)**.
+
 As conversas do app sem projeto (**Avulsas**) já vêm ligadas. Para mostrar um projeto:
 
 ```bash
@@ -28,7 +30,7 @@ node src/principal.ts projeto "C:\caminho\do\projeto" "Apelido"
 
 Com `--descricao` no fim, o nome da conversa também aparece na tela. Veja os outros comandos com `node src/principal.ts ajuda`.
 
-Se mudar a pasta da Oficina de lugar, rode `instalar` de novo. Para atualizar, rode `git pull` e abra a Oficina de novo. Para desligar tudo, `node src/principal.ts remover`.
+Se mudar a pasta da Oficina de lugar, rode `instalar` de novo. Sem o atalho, atualize com `git pull` e abra a Oficina de novo. Para desligar tudo, `node src/principal.ts remover`.
 
 ## O que ela sabe
 

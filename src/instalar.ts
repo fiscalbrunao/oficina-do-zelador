@@ -53,6 +53,21 @@ export function comOficina(ajustes: Objeto, comando: string): Objeto {
   return { ...limpos, hooks };
 }
 
+export type Avisos = 'ligados' | 'desligados' | 'outra-pasta' | 'ilegivel';
+
+/** Diz se os hooks da Oficina estão ligados e apontam para esta pasta. */
+export function situacaoDosAvisos(): Avisos {
+  if (!fs.existsSync(arquivoDoClaude())) return 'desligados';
+  let ajustes: unknown;
+  try { ajustes = JSON.parse(fs.readFileSync(arquivoDoClaude(), 'utf8').replace(/^\uFEFF/, '')); } catch { return 'ilegivel'; }
+  if (!ehObjeto(ajustes)) return 'ilegivel';
+  if (JSON.stringify(semOficina(ajustes)) === JSON.stringify(ajustes)) return 'desligados';
+  // Refazer a instalação e nada mudar quer dizer que ela está completa e é desta pasta.
+  const refeito = comOficina(ajustes, comandoDoFiltro());
+  const hooks = (a: Objeto) => JSON.stringify(Object.entries(a.hooks as Objeto).sort(([x], [y]) => x.localeCompare(y)));
+  return hooks(refeito) === hooks(ajustes) ? 'ligados' : 'outra-pasta';
+}
+
 /** Aplica a mudança e devolve o caminho da cópia, ou null se não havia nada para copiar. */
 export function mudarAjustes(mudar: (ajustes: Objeto) => Objeto): string | null {
   const pedido = arquivoDoClaude();
