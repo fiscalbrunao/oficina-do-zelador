@@ -59,7 +59,7 @@ flowchart LR
 | Coletor | Node LTS + TypeScript, um processo só, o mínimo de dependências |
 | Tela | Vite + TypeScript, arte SVG original animada com CSS (sugestão, no lugar de pixel art) |
 | Captura | Hooks do Claude Code com script de filtro, assíncronos, menos os de encerramento |
-| Correção de presença | `claude agents --json` a cada 5 s com movimento, 15 s sem |
+| Correção de presença | `claude agents --json` a cada 5 s com movimento, 15 s sem, 30 s se o Claude deixar processos esquecidos |
 | Fora da V1 | Leitura de transcripts e OpenTelemetry |
 
 ### Evento (lista fechada de campos)
@@ -116,6 +116,13 @@ Em toda fase: testes primeiro, revisão antes de juntar, tudo em um repositório
 - O caminho do usuário tem acento ("ã"): incluir nos testes.
 - **Pendente no Windows** (a sessão do app já apareceu na tela, falta ver ferramentas e aprendizes)**:** confirmar que os hooks do usuário disparam no app, porque a P1 rodou pelo terminal. Se não dispararem, a listagem sozinha ainda dá o estado, sem ferramentas nem aprendizes.
 - Hooks assíncronos. Um coletor travado custaria até 0,48 s por chamada se fossem síncronos.
+
+**Investigação da oficina vazia no Windows (26/12/2026, causa ainda não confirmada no PC)**
+
+- `claude agents --json` tem um [defeito aberto no Windows](https://github.com/anthropics/claude-code/issues/101182): às vezes sai e deixa um `git` segurando a resposta. Imitado em Linux, cada consulta levava 20 s. Agora a Oficina espera 1 s depois da saída, usa o que chegou e consulta menos.
+- Hooks no app: a [documentação](https://code.claude.com/docs/en/hooks.md) diz que rodam no app desktop, e o registro de mudanças do Claude Code cita correções deles ali até a 2.1.354. O [relato contrário](https://github.com/desktop/desktop/issues/22138) é da 2.1.138 e foi fechado sem análise, por estar no repositório errado.
+- O app usa uma cópia própria do Claude Code e só enxerga o Node se for reiniciado depois da instalação. Por isso os avisos agora chamam o Node pelo caminho completo, sem interpretador (exige Claude Code 2.1.139 ou mais novo).
+- Se uma conversa começa a trabalhar e nenhum aviso chega, a tela passa a dizer. É a prova que falta sobre o app.
 
 **Limites da prova:** o veredito `P2_listagemFunciona` só confirmava que o comando rodava, não que achava sessões. Os 68 ms medem só o filtro, sem o que o Claude gasta para chamá-lo no Windows, e não houve medição do Claude sem hooks para comparar.
 

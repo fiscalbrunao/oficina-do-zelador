@@ -39,6 +39,24 @@ test('instalar duas vezes não duplica', () => {
   assert.deepEqual(comOficina(uma, comandoDoFiltro()), uma);
 });
 
+test('o aviso chama o Node pelo caminho completo, sem interpretador', () => {
+  const { hooks } = comOficina({}, comandoDoFiltro()) as { hooks: Record<string, [{ hooks: [Record<string, unknown>] }]> };
+  const [aviso] = hooks.PreToolUse![0].hooks;
+  assert.equal(aviso.command, fs.realpathSync(process.execPath));
+  assert.ok(Array.isArray(aviso.args) && aviso.args.some((a) => String(a).endsWith('filtro.ts')));
+});
+
+test('troca os avisos do formato antigo sem duplicar', () => {
+  const antigo = { type: 'command', command: 'node --no-warnings "C:/x/src/filtro.ts" --oficina-do-zelador', timeout: 5 };
+  const velhos = { hooks: { ...meus.hooks, Stop: [...meus.hooks.Stop, { hooks: [antigo] }] } };
+  assert.deepEqual(semOficina(velhos), { hooks: meus.hooks });
+  fs.writeFileSync(arquivo, JSON.stringify(velhos));
+  assert.equal(situacaoDosAvisos(), 'outra-pasta');
+  mudarAjustes((a) => comOficina(a, comandoDoFiltro()));
+  assert.equal(situacaoDosAvisos(), 'ligados');
+  assert.ok(!fs.readFileSync(arquivo, 'utf8').includes('C:/x/src'));
+});
+
 test('guarda cópia antes de mudar e não toca em JSON quebrado', () => {
   fs.writeFileSync(arquivo, JSON.stringify(meus));
   const copia = mudarAjustes((a) => comOficina(a, comandoDoFiltro()));
@@ -57,7 +75,8 @@ test('reconhece avisos ligados, desligados e de outra pasta', () => {
   assert.equal(situacaoDosAvisos(), 'desligados');
   mudarAjustes((a) => comOficina(a, comandoDoFiltro()));
   assert.equal(situacaoDosAvisos(), 'ligados');
-  mudarAjustes((a) => comOficina(a, comandoDoFiltro().replace('/src/', '/pasta-velha/src/')));
+  const { command, args } = comandoDoFiltro();
+  mudarAjustes((a) => comOficina(a, { command, args: args.map((x) => x.replace('/src/', '/pasta-velha/src/')) }));
   assert.equal(situacaoDosAvisos(), 'outra-pasta');
   fs.writeFileSync(arquivo, '{');
   assert.equal(situacaoDosAvisos(), 'ilegivel');

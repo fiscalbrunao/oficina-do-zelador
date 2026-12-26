@@ -2,7 +2,7 @@
 // O nome e a pasta de cada sessão passam por aqui e são descartados, salvo a
 // descrição nos projetos em que ela foi ligada.
 
-import { exec } from 'node:child_process';
+import { exec, execFile, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,8 @@ import type { Estado, ItemListado, Motivo } from './estado.ts';
 import { apelidar, grupoDaPasta, type Config } from './regras.ts';
 
 const PRAZO_MS = 20_000;
+/** Tempo para a resposta acabar de chegar depois que o comando já saiu. */
+const FOLGA_MS = 1_000;
 const TAMANHO_DESCRICAO = 80;
 
 const ESTADOS = new Map<unknown, Estado>([
@@ -59,13 +61,40 @@ export function traduzir(saida: string, config: Config): ItemListado[] {
   });
 }
 
-function executar(programa: string): Promise<string> {
+interface Ajustes {
+  prazo?: number;
+  /** Chamado quando o Claude sai, mas deixa um processo dele segurando a resposta. */
+  aoPrender?: () => void;
+}
+
+const noWindows = process.platform === 'win32';
+
+function encerrar(filho: ChildProcess) {
+  // No Windows, encerrar só o cmd.exe deixaria o claude rodando sozinho a cada consulta.
+  if (noWindows) execFile('taskkill', ['/pid', String(filho.pid), '/T', '/F'], { windowsHide: true }, (erro) => { if (erro) filho.kill(); });
+  else filho.kill();
+}
+
+function executar(programa: string, { prazo = PRAZO_MS, aoPrender }: Ajustes): Promise<string> {
   // exec, e não execFile: no Windows o claude pode ser um .cmd. O comando é fixo.
   return new Promise((resolver, rejeitar) => {
-    const filho = exec(`${programa} agents --json`, { timeout: PRAZO_MS, windowsHide: true }, (erro, saida, reclamacao) => {
+    let folga: NodeJS.Timeout | undefined;
+    // Fora do Windows, o "exec" do shell faz o claude tomar o lugar dele e poder ser encerrado.
+    const filho = exec(`${noWindows ? '' : 'exec '}${programa} agents --json`, { windowsHide: true }, (erro, saida, reclamacao) => {
+      clearTimeout(limite);
+      clearTimeout(folga);
       if (!erro) return resolver(saida);
       const sumiu = [127, 9009].includes(Number(erro.code)) || /not found|recogni[sz]ed|reconhecido/i.test(reclamacao);
-      rejeitar(new ErroDaListagem(erro.killed ? 'demorou' : sumiu ? 'nao-encontrado' : 'falhou', reclamacao.trim().slice(0, 300)));
+      rejeitar(new ErroDaListagem(sumiu ? 'nao-encontrado' : 'falhou', reclamacao.trim().slice(0, 300)));
+    });
+    const soltar = () => { filho.stdout?.destroy(); filho.stderr?.destroy(); };
+    // Responde já no prazo, sem depender de o programa travado aceitar ser encerrado.
+    const limite = setTimeout(() => { rejeitar(new ErroDaListagem('demorou')); encerrar(filho); soltar(); }, prazo);
+    // No Windows, o Claude às vezes sai e esquece um git que segura a resposta:
+    // github.com/anthropics/claude-code/issues/101182. Ela já chegou, então não esperamos por ele.
+    filho.on('exit', () => {
+      clearTimeout(limite);
+      folga = setTimeout(() => { aoPrender?.(); soltar(); }, FOLGA_MS);
     });
     filho.stdin?.end();
   });
@@ -77,10 +106,10 @@ const conhecidos = () => [
   ...(process.env.APPDATA ? [path.join(process.env.APPDATA, 'npm', 'claude.cmd')] : []),
 ].filter((p) => fs.existsSync(p) && !/["$`%]/.test(p)).map((p) => `"${p}"`);
 
-export async function consultar(): Promise<string> {
+export async function consultar(ajustes: Ajustes = {}): Promise<string> {
   let ultima: unknown;
   for (const programa of ['claude', ...conhecidos()]) {
-    try { return await executar(programa); } catch (erro) {
+    try { return await executar(programa, ajustes); } catch (erro) {
       ultima = erro;
       if (!(erro instanceof ErroDaListagem) || erro.falha !== 'nao-encontrado') throw erro;
     }

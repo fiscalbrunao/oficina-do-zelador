@@ -1,6 +1,7 @@
 // Liga e desliga os hooks da Oficina na configuração do usuário do Claude Code.
 // Só mexe nas entradas que têm a nossa marca e guarda uma cópia antes.
 
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,16 +18,22 @@ const ehObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== nul
 export const arquivoDoClaude = () =>
   path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'settings.json');
 
-export function comandoDoFiltro(): string {
-  // Barras normais funcionam no Git Bash, no PowerShell e no Linux.
-  const filtro = fileURLToPath(new URL('./filtro.ts', import.meta.url)).replaceAll('\\', '/');
-  if (/["$`]/.test(filtro)) throw new Error('O caminho da Oficina tem aspas, $ ou crase. Mova a pasta e tente de novo.');
-  return `node --no-warnings "${filtro}" ${MARCA}`;
+export interface Comando { command: string; args: string[] }
+
+export function comandoDoFiltro(): Comando {
+  // Programa e argumentos separados: o Claude chama o Node direto, sem Git Bash nem
+  // PowerShell, e funciona mesmo se o app do Claude não souber onde o Node está.
+  return {
+    command: fs.realpathSync(process.execPath),
+    args: ['--no-warnings', fileURLToPath(new URL('./filtro.ts', import.meta.url)), MARCA],
+  };
 }
 
 export function semOficina(ajustes: Objeto): Objeto {
   if (!ehObjeto(ajustes.hooks)) return ajustes;
-  const nosso = (h: unknown) => ehObjeto(h) && typeof h.command === 'string' && h.command.endsWith(MARCA);
+  // O segundo caso é o formato antigo, com tudo em um texto só.
+  const nosso = (h: unknown) => ehObjeto(h) && ((Array.isArray(h.args) && h.args.includes(MARCA))
+    || (typeof h.command === 'string' && h.command.endsWith(MARCA)));
   const hooks = Object.fromEntries(Object.entries(ajustes.hooks).flatMap(([evento, grupos]) => {
     if (!Array.isArray(grupos)) return [[evento, grupos]];
     const restantes = grupos.flatMap((g: unknown) => {
@@ -40,14 +47,14 @@ export function semOficina(ajustes: Objeto): Objeto {
   return Object.keys(hooks).length > 0 ? { ...ajustes, hooks } : resto;
 }
 
-export function comOficina(ajustes: Objeto, comando: string): Objeto {
+export function comOficina(ajustes: Objeto, comando: Comando): Objeto {
   const limpos = semOficina(ajustes);
   if (limpos.hooks !== undefined && !ehObjeto(limpos.hooks)) throw new Error('"hooks" tem um formato inesperado');
   const hooks: Objeto = { ...limpos.hooks };
   for (const evento of EVENTOS) {
     const atuais = hooks[evento] ?? [];
     if (!Array.isArray(atuais)) throw new Error(`"hooks.${evento}" tem um formato inesperado`);
-    const nosso = { type: 'command', command: comando, timeout: 5, ...(ESPERADOS.has(evento) ? {} : { async: true }) };
+    const nosso = { type: 'command', ...comando, timeout: 5, ...(ESPERADOS.has(evento) ? {} : { async: true }) };
     hooks[evento] = [...atuais, { hooks: [nosso] }];
   }
   return { ...limpos, hooks };
@@ -86,7 +93,7 @@ export function mudarAjustes(mudar: (ajustes: Objeto) => Objeto): string | null 
   if (JSON.stringify(novos) === JSON.stringify(ajustes)) return null;
   let copia: string | null = null;
   if (existe) {
-    copia = `${arquivo}.antes-da-oficina-${Date.now()}`;
+    copia = `${arquivo}.antes-da-oficina-${Date.now()}-${randomBytes(3).toString('hex')}`;
     fs.copyFileSync(arquivo, copia, fs.constants.COPYFILE_EXCL);
   } else fs.mkdirSync(path.dirname(arquivo), { recursive: true });
   gravarInteiro(arquivo, novos);

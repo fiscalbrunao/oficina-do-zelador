@@ -80,16 +80,24 @@ async function conferir(corrigir: boolean) {
   }
 
   try {
-    const saida = await consultar();
+    let presa = false;
+    const inicio = performance.now();
+    const saida = await consultar({ aoPrender: () => { presa = true; } });
+    const segundos = ((performance.now() - inicio) / 1000).toFixed(1).replace('.', ',');
     const ligadas = traduzir(saida, config).length;
     const ignoradas = [...new Set(pastasIgnoradas(saida, config))];
-    console.log(`[ok] Listagem do Claude funcionando. Conversas acompanhadas: ${ligadas}.`);
+    console.log(`[ok] Listagem do Claude funcionando (${segundos} s). Conversas acompanhadas: ${ligadas}.`);
+    if (presa) console.log('[--] O Claude esqueceu um processo aberto ao responder. É um defeito dele no Windows.\n     A Oficina não espera por ele, mas o "git" esquecido fica aberto até você reiniciar o PC.');
     for (const pasta of ignoradas) console.log(`[--] Há conversa aberta numa pasta que a Oficina não acompanha:\n     ${pasta}`);
     if (ignoradas.length > 0) console.log('     Para acompanhar: node src/principal.ts projeto "a pasta acima" "Apelido"');
   } catch (erro) {
     if (!(erro instanceof ErroDaListagem)) throw erro;
     console.log(`[!!] Não consegui listar as conversas do Claude: ${EXPLICACOES[erro.falha]}.`);
     if (erro.detalhe) console.log(`     ${erro.detalhe}`);
+  }
+  const windows = process.env.SystemRoot;
+  if (windows && import.meta.dirname.toLowerCase().startsWith(`${windows.toLowerCase()}${path.sep}`)) {
+    console.log('[!!] A Oficina está dentro da pasta do Windows, onde não consegue se atualizar. Mova para Documentos.');
   }
   if (!config.avulsas) console.log('[--] As conversas avulsas do app estão desligadas.');
   console.log('');

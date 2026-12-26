@@ -195,7 +195,7 @@ function atualizarSeverino(sessoes) {
 const avisar = (texto) => escrever($('aviso'), texto);
 
 let atuais = [];
-let saude = { avisos: 'ligados', falha: null, ignoradas: 0, ultimoAviso: null };
+let saude = { avisos: 'ligados', falha: null, ignoradas: 0, ultimoAviso: null, mudos: false };
 const FALHAS = {
   'nao-encontrado': 'não achei o programa "claude" neste PC', demorou: 'o comando demorou demais',
   formato: 'a resposta veio num formato que não conheço', falhou: 'o comando deu erro',
@@ -203,6 +203,7 @@ const FALHAS = {
 function problemas() {
   const lista = [];
   if (saude.avisos !== 'ligados') lista.push('Os avisos do Claude não estão ligados, então ninguém aparece trabalhando. Feche a janela da Oficina e abra pelo Abrir Oficina.cmd.');
+  else if (saude.mudos) lista.push('O Claude está trabalhando, mas nenhum aviso dele chegou. Mostro quem trabalha e quem espera, com alguns segundos de atraso e sem ferramentas nem aprendizes. Se essa conversa já estava aberta antes de ligar os avisos, comece uma nova.');
   if (saude.falha) lista.push(`Não consegui listar as conversas do Claude: ${FALHAS[saude.falha]}. Os estados podem demorar a se corrigir.`);
   return lista.join(' ');
 }

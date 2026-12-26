@@ -117,6 +117,28 @@ test('texto extra em volta da lista não atrapalha, e pastas de fora são contad
   assert.deepEqual(pastasIgnoradas(listada(), config), []);
 });
 
+test('percebe quando o Claude trabalha e nenhum aviso chega', async () => {
+  const falas: string[] = [];
+  let lista = listada({ status: 'busy' });
+  const outro = await abrirColetor({
+    lerConfig: () => config, consultarListagem: async () => lista, avisar: (t) => falas.push(t),
+    ritmo: { movimentada: 10, calma: 10, cautela: 10, relogio: 1_000 },
+  });
+  const algumasRodadas = () => new Promise((r) => { setTimeout(r, 120); });
+  try {
+    // Já trabalhava quando a Oficina abriu: o aviso pode ter saído antes.
+    await algumasRodadas();
+    assert.deepEqual(falas, []);
+    lista = listada({ status: 'idle' });
+    await algumasRodadas();
+    assert.deepEqual(falas, []);
+    lista = listada({ status: 'busy' });
+    await algumasRodadas();
+    assert.equal(falas.length, 1);
+    assert.match(falas[0]!, /nenhum aviso/);
+  } finally { await outro.fechar(); }
+});
+
 // ---------- filtro como processo, do jeito que o Claude chama ----------
 
 function rodarFiltro(entrada: string, casa: string, ambiente: Record<string, string> = {}) {

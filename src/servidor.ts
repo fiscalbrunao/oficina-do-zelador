@@ -5,13 +5,13 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { Oficina } from './estado.ts';
+import { Oficina, type Estado, type ItemListado } from './estado.ts';
 import { situacaoDosAvisos } from './instalar.ts';
 import { consultar, ErroDaListagem, pastasIgnoradas, traduzir, type Falha } from './listagem.ts';
 import { validarEvento, type Config } from './regras.ts';
 
 const TAMANHO_MAXIMO = 4096;
-const RITMO = { movimentada: 5_000, calma: 15_000, relogio: 1_000 } as const;
+const RITMO = { movimentada: 5_000, calma: 15_000, cautela: 30_000, relogio: 1_000 } as const;
 const ARQUIVOS = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
@@ -37,19 +37,36 @@ export const chaveDaTela = (token: string) => createHmac('sha256', token).update
 export interface Opcoes {
   /** Lida de novo a cada consulta, para mudanças valerem sem reiniciar. */
   lerConfig: () => Config;
-  consultarListagem?: () => Promise<string>;
+  consultarListagem?: typeof consultar;
+  ritmo?: { movimentada: number; calma: number; cautela: number; relogio: number };
   avisar?: (texto: string) => void;
 }
 export interface Coletor { porta: number; oficina: Oficina; fechar: () => Promise<void> }
 
-export async function abrirColetor({ lerConfig, consultarListagem = consultar, avisar = () => {} }: Opcoes): Promise<Coletor> {
+export async function abrirColetor({ lerConfig, consultarListagem = consultar, avisar = () => {}, ritmo = RITMO }: Opcoes): Promise<Coletor> {
   const { porta: portaPedida, token } = lerConfig();
   const chave = chaveDaTela(token);
   const oficina = new Oficina();
   const telas = new Set<ServerResponse>();
   let porta = portaPedida;
   /** O que a tela precisa para explicar uma oficina vazia. */
-  const saude = { avisos: situacaoDosAvisos(), falha: null as Falha | null, ignoradas: 0, ultimoAviso: null as number | null };
+  const saude = { avisos: situacaoDosAvisos(), falha: null as Falha | null, ignoradas: 0, ultimoAviso: null as number | null, mudos: false };
+  // Conversa que começou a trabalhar com a Oficina aberta: o aviso dela tinha que ter chegado.
+  let anteriores: Map<string, Estado | null> | null = null;
+  let suspeita = false;
+  const procurarMudos = (itens: ItemListado[]) => {
+    // Só acusa na consulta seguinte, para dar tempo de um aviso atrasado chegar.
+    if (suspeita && saude.ultimoAviso === null && !saude.mudos) {
+      saude.mudos = true;
+      avisar('O Claude está trabalhando, mas nenhum aviso dele chegou. Sigo só com a listagem.');
+    }
+    const antes = anteriores;
+    const estavaParada = (id: string) => !antes?.has(id) || antes.get(id) === 'descansando';
+    if (antes) suspeita ||= itens.some((i) => i.estado === 'trabalhando' && estavaParada(i.sessao));
+    anteriores = new Map(itens.map((i) => [i.sessao, i.estado]));
+  };
+  /** O Claude deixou um processo para trás ao ser consultado: consultar menos. */
+  let cautela = false;
   let falhasSeguidas = 0;
   let ultimo = '';
 
@@ -80,6 +97,7 @@ export async function abrirColetor({ lerConfig, consultarListagem = consultar, a
       if (!evento) return fim(400);
       if (saude.ultimoAviso === null) avisar('Primeiro aviso do Claude recebido.');
       saude.ultimoAviso = Date.now();
+      saude.mudos = false;
       oficina.receber(evento, Date.now());
       publicar();
       fim(204);
@@ -137,9 +155,11 @@ export async function abrirColetor({ lerConfig, consultarListagem = consultar, a
   const rodada = async () => {
     const consultadaEm = Date.now();
     try {
-      const saida = await consultarListagem();
+      const saida = await consultarListagem({ aoPrender: () => { cautela = true; } });
       const config = lerConfig();
-      oficina.conciliar(traduzir(saida, config), consultadaEm, Date.now());
+      const itens = traduzir(saida, config);
+      oficina.conciliar(itens, consultadaEm, Date.now());
+      procurarMudos(itens);
       saude.ignoradas = pastasIgnoradas(saida, config).length;
       if (saude.falha) avisar('A listagem do Claude voltou a funcionar.');
       saude.falha = null;
@@ -155,10 +175,10 @@ export async function abrirColetor({ lerConfig, consultarListagem = consultar, a
     }
     saude.avisos = situacaoDosAvisos();
     publicar();
-    if (aberto) proxima = setTimeout(rodada, oficina.movimentada ? RITMO.movimentada : RITMO.calma);
+    if (aberto) proxima = setTimeout(rodada, cautela ? ritmo.cautela : oficina.movimentada ? ritmo.movimentada : ritmo.calma);
   };
   void rodada();
-  const relogio = setInterval(() => { oficina.envelhecer(Date.now()); publicar(); }, RITMO.relogio);
+  const relogio = setInterval(() => { oficina.envelhecer(Date.now()); publicar(); }, ritmo.relogio);
 
   return {
     porta,

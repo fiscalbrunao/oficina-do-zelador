@@ -45,7 +45,8 @@ Só isto: tipo de aviso, categoria da ferramenta (lendo, editando, no terminal�
 ## Limites
 
 - Sessões na nuvem (claude.ai/code) não aparecem.
-- No Windows com o app do Claude, a sessão aparece. Falta confirmar ali o detalhe das ferramentas e dos aprendizes. Em Linux, tudo foi testado.
+- No Windows com o app do Claude, falta confirmar que os avisos chegam. Se não chegarem, a própria tela diz, e a Oficina segue só com a listagem: mostra quem trabalha e quem espera, sem ferramentas nem aprendizes. Em Linux, tudo foi testado.
+- No Windows, a listagem do Claude às vezes deixa um processo `git` esquecido ([defeito conhecido](https://github.com/anthropics/claude-code/issues/101182)). A Oficina não espera por ele e passa a consultar só a cada 30 segundos.
 - Depois de recarregar a página, o navegador só libera o som da sineta com um clique.
 
 ## Desenvolver
