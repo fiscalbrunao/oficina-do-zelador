@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light dark;
+  --fundo: light-dark(#ffffff, #17191c);
+  --tinta: light-dark(#1b1d20, #ececec);
+  --fraca: light-dark(#5a5f66, #a3a9b1);
+  --linha: light-dark(#d9dce0, #34383d);
+  --alerta: light-dark(#a33a00, #ffa066);
+  --alerta-fundo: light-dark(#fff1e6, #3a2214);
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 860px; padding: 24px 16px; background: var(--fundo); color: var(--tinta); font: 16px/1.5 system-ui, sans-serif; }
+h1 { margin: 0; font-size: 28px; line-height: 1.1; }
+#resumo { margin: 6px 0 20px; color: var(--fraca); }
+#aviso { margin: 0 0 16px; color: var(--alerta); }
+ul { list-style: none; margin: 0; padding: 0; }
+#sessoes > li { padding: 14px 12px; border-top: 1px solid var(--linha); }
+#sessoes > li.esperando { background: var(--alerta-fundo); }
+.linha { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.projeto { font-weight: 600; overflow-wrap: anywhere; }
+.estado { margin-left: auto; }
+.esperando .estado, .falhou .estado { color: var(--alerta); font-weight: 600; }
+.sem-sinal, .saiu, .tempo, .descricao { color: var(--fraca); }
+.descricao { margin: 2px 0 0; overflow-wrap: anywhere; }
+.agentes { margin-top: 6px; padding-left: 20px; font-size: 15px; }
