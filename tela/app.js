@@ -1,19 +1,21 @@
-// Tela provisória da fase 2: uma lista. A oficina desenhada vem na fase 3.
+import { CABEM, desenharBancada, desenharSeverino } from './desenho.js';
+
 const ESTADOS = {
   chegando: 'Chegando', trabalhando: 'Trabalhando', esperando: 'Esperando você', descansando: 'Descansando',
   falhou: 'Falhou', 'sem-sinal': 'Sem sinal', saiu: 'Saiu',
 };
-const MOTIVOS = { permissao: 'Esperando sua permissão', resposta: 'Esperando sua resposta' };
+const MOTIVOS = { permissao: 'Precisa da sua permissão', resposta: 'Precisa da sua resposta' };
 const FERRAMENTAS = {
   ler: 'Lendo', editar: 'Editando', terminal: 'No terminal', web: 'Na web',
-  delegar: 'Passando tarefa a um aprendiz', pergunta: 'Fazendo uma pergunta', outra: 'Usando uma ferramenta',
+  delegar: 'Chamando um aprendiz', pergunta: 'Fazendo uma pergunta', outra: 'Usando uma ferramenta',
 };
 const OFICIOS = {
   planejador: 'Planejador', revisor: 'Revisor', chaveiro: 'Chaveiro', explorador: 'Explorador',
   ferreiro: 'Ferreiro', geral: 'Aprendiz',
 };
 const $ = (id) => document.getElementById(id);
-let sessoes = null;
+const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const juntar = new Intl.ListFormat('pt-BR');
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -21,7 +23,8 @@ function el(tag, classe, texto) {
   if (texto !== undefined) e.textContent = texto;
   return e;
 }
-const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+/** Só troca o texto se mudou, para o leitor de tela não repetir. */
+function escrever(e, texto) { if (e.textContent !== texto) e.textContent = texto; }
 
 function duracao(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -29,58 +32,176 @@ function duracao(ms) {
   const m = Math.floor(s / 60);
   return m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`;
 }
-const fazendo = (x) => {
-  if (x.estado === 'esperando') return MOTIVOS[x.motivo] ?? ESTADOS.esperando;
-  if (x.estado === 'sem-sinal') return `Sem sinal desde ${hora.format(x.ultimoSinal)}`;
-  return (x.estado === 'trabalhando' && FERRAMENTAS[x.ferramenta]) || ESTADOS[x.estado];
-};
 function tempo(desde) {
   const e = el('span', 'tempo', duracao(Date.now() - desde));
   e.dataset.desde = desde;
   return e;
 }
+function fazendo(x) {
+  if (x.estado === 'esperando') return MOTIVOS[x.motivo] ?? ESTADOS.esperando;
+  if (x.estado === 'sem-sinal') return `Sem sinal desde ${hora.format(x.ultimoSinal)}`;
+  return (x.estado === 'trabalhando' && FERRAMENTAS[x.ferramenta]) || ESTADOS[x.estado];
+}
 
-function desenharSessao(s) {
-  const li = el('li', s.estado);
+// ---------- bancadas ----------
+
+/** id da sessão -> elemento. Redesenha só o que mudou, senão a animação recomeça a cada aviso. */
+const bancadas = new Map();
+
+function placa(s) {
+  const div = el('div', 'placa');
   const linha = el('div', 'linha');
-  linha.append(el('span', 'projeto', s.projeto), el('span', 'estado', fazendo(s)), tempo(s.desde));
-  li.append(linha);
-  if (s.descricao) li.append(el('p', 'descricao', s.descricao));
+  const estado = el('span', 'estado', `${fazendo(s)} `);
+  estado.append(tempo(s.desde));
+  linha.append(el('span', 'projeto', s.projeto), estado);
+  div.append(linha);
+  if (s.descricao) div.append(el('p', 'descricao', s.descricao));
   if (s.agentes.length > 0) {
     const lista = el('ul', 'agentes');
     lista.append(...s.agentes.map((a) => {
-      const item = el('li', a.estado, `${OFICIOS[a.oficio]}: ${fazendo(a)} `);
+      const item = el('li', '', `${OFICIOS[a.oficio]}: ${fazendo(a)} `);
       item.append(tempo(a.desde));
       return item;
     }));
-    li.append(lista);
+    div.append(lista);
+  }
+  return div;
+}
+
+function atualizarBancada(s) {
+  const li = bancadas.get(s.id) ?? el('li');
+  bancadas.set(s.id, li);
+  if (li.className !== s.estado) li.className = s.estado;
+  const cena = JSON.stringify([s.estado, s.ferramenta, s.agentes.slice(0, CABEM).map((a) => [a.id, a.estado, a.oficio])]);
+  if (li.dataset.cena !== cena) {
+    li.dataset.cena = cena;
+    li.querySelector('svg')?.remove();
+    li.insertAdjacentHTML('afterbegin', desenharBancada(s));
+  }
+  const texto = JSON.stringify([s.projeto, s.descricao, s.motivo, s.desde, s.estado, s.ferramenta, s.agentes]);
+  if (li.dataset.texto !== texto) {
+    li.dataset.texto = texto;
+    li.querySelector('.placa')?.remove();
+    li.append(placa(s));
   }
   return li;
 }
 
-function resumir() {
-  const quantos = (e) => sessoes.filter((s) => s.estado === e).length;
-  const esperando = quantos('esperando');
-  document.title = esperando ? `(${esperando}) Oficina do Zelador` : 'Oficina do Zelador';
-  if (sessoes.length === 0) return 'Oficina vazia. As sessões ligadas aparecem aqui assim que começarem.';
-  return `${esperando} esperando você, ${quantos('trabalhando')} trabalhando, ${sessoes.length} no total`;
+function atualizarBancadas(sessoes) {
+  const ids = new Set(sessoes.map((s) => s.id));
+  for (const [id, li] of bancadas) if (!ids.has(id)) { li.remove(); bancadas.delete(id); }
+  // Ordem de chegada: a bancada não muda de lugar quando o estado muda.
+  for (const s of sessoes) {
+    const li = atualizarBancada(s);
+    if (!li.isConnected) $('sessoes').append(li);
+  }
 }
 
-function avisar(texto) {
-  $('aviso').textContent = texto;
-  $('aviso').hidden = !texto;
+// ---------- Severino, quadro e sineta ----------
+
+function falar(sessoes, esperando) {
+  const quantos = (e) => sessoes.filter((s) => s.estado === e).length;
+  if (esperando.length > 0) {
+    const nomes = juntar.format([...new Set(esperando.map((s) => s.projeto))]);
+    return `${esperando.length === 1 ? 'Tem uma bancada' : `Tem ${esperando.length} bancadas`} esperando você: ${nomes}.`;
+  }
+  if (sessoes.length === 0) return 'Oficina vazia. As conversas ligadas aparecem aqui assim que começarem.';
+  if (quantos('falhou') > 0) return 'Ninguém espera você, mas um trabalho falhou.';
+  const ativos = quantos('trabalhando') + quantos('chegando');
+  if (ativos > 0) return `Tudo em andamento: ${ativos} trabalhando.`;
+  return 'Tudo quieto por aqui.';
 }
+
+function atualizarQuadro(esperando) {
+  const chave = JSON.stringify(esperando.map((s) => [s.id, s.projeto, s.motivo, s.desde]));
+  if ($('ordens').dataset.chave === chave) return;
+  $('ordens').dataset.chave = chave;
+  const ordens = esperando.map((s) => {
+    const li = el('li');
+    li.append(el('strong', '', s.projeto), `${fazendo(s)} `, tempo(s.desde));
+    return li;
+  });
+  $('ordens').replaceChildren(...(ordens.length > 0 ? ordens : [el('li', '', 'Nenhuma ordem no quadro.')]));
+}
+
+const lembrar = (chave, valor) => localStorage.setItem(chave, valor ? 'sim' : 'nao');
+const som = { ligado: localStorage.getItem('som') === 'sim', audio: null };
+/** Depois de recarregar, o navegador só libera o som quando você clica na página. */
+const somPreso = () => som.ligado && som.audio?.state !== 'running';
+
+function mostrarSom() {
+  $('som').setAttribute('aria-pressed', String(som.ligado));
+  $('som-preso').hidden = !somPreso();
+}
+async function prepararSom() {
+  if (!som.audio) { som.audio = new AudioContext(); som.audio.onstatechange = mostrarSom; }
+  await som.audio.resume();
+}
+async function tocar() {
+  if (!som.ligado) return;
+  const pedido = performance.now();
+  await prepararSom();
+  // Se o som ficou preso até um clique, os toques velhos não saem todos juntos.
+  if (performance.now() - pedido > 1000) return;
+  const agora = som.audio.currentTime;
+  for (const [frequencia, volume, dura] of [[1175, 0.22, 1.6], [2820, 0.09, 0.9], [4700, 0.04, 0.5]]) {
+    const nota = new OscillatorNode(som.audio, { frequency: frequencia });
+    const ganho = new GainNode(som.audio, { gain: volume });
+    ganho.gain.exponentialRampToValueAtTime(0.0001, agora + dura);
+    nota.connect(ganho).connect(som.audio.destination);
+    nota.start(agora);
+    nota.stop(agora + dura);
+  }
+}
+$('som').addEventListener('click', () => {
+  // Com o som preso, o clique serve para soltar, e não para desligar.
+  if (!somPreso()) { som.ligado = !som.ligado; lembrar('som', som.ligado); }
+  mostrarSom();
+  void tocar();
+});
+document.addEventListener('click', (e) => { if (somPreso() && e.target !== $('som')) void prepararSom(); });
+
+let animada = localStorage.getItem('movimento') !== 'nao';
+function mostrarMovimento() {
+  $('movimento').setAttribute('aria-pressed', String(animada));
+  document.body.classList.toggle('parada', !animada);
+}
+$('movimento').addEventListener('click', () => { animada = !animada; lembrar('movimento', animada); mostrarMovimento(); });
+
+let jaEsperavam = new Set();
+function atualizarSeverino(sessoes) {
+  const esperando = sessoes.filter((s) => s.estado === 'esperando');
+  escrever($('resumo'), falar(sessoes, esperando));
+  document.title = esperando.length > 0 ? `(${esperando.length}) Oficina do Zelador` : 'Oficina do Zelador';
+  atualizarQuadro(esperando);
+  const pose = String(esperando.length > 0);
+  if ($('severino').dataset.pose !== pose) {
+    $('severino').dataset.pose = pose;
+    $('severino').innerHTML = desenharSeverino(esperando.length > 0);
+  }
+  if (esperando.some((s) => !jaEsperavam.has(s.id))) void tocar();
+  jaEsperavam = new Set(esperando.map((s) => s.id));
+}
+
+// ---------- ligação com o coletor ----------
+
+const avisar = (texto) => escrever($('aviso'), texto);
 
 const fonte = new EventSource('/vivo');
 fonte.onmessage = ({ data }) => {
-  const estado = JSON.parse(data);
-  sessoes = estado.sessoes;
-  $('sessoes').replaceChildren(...sessoes.map(desenharSessao));
-  const resumo = resumir();
-  if ($('resumo').textContent !== resumo) $('resumo').textContent = resumo;
-  avisar(estado.listagemOk === false ? 'O comando "claude agents" não respondeu. Os estados podem demorar a se corrigir.' : '');
+  const { sessoes, listagemOk } = JSON.parse(data);
+  document.body.classList.remove('sem-contato');
+  atualizarBancadas(sessoes);
+  atualizarSeverino(sessoes);
+  avisar(listagemOk === false ? 'O comando "claude agents" não respondeu. Os estados podem demorar a se corrigir.' : '');
 };
-fonte.onerror = () => avisar('Sem contato com o coletor. O que aparece abaixo pode estar velho.');
+fonte.onerror = () => {
+  document.body.classList.add('sem-contato');
+  avisar('Sem contato com o coletor. O que aparece abaixo pode estar velho. Abra a Oficina de novo no terminal.');
+};
 setInterval(() => {
-  for (const e of document.querySelectorAll('[data-desde]')) e.textContent = duracao(Date.now() - Number(e.dataset.desde));
+  for (const e of document.querySelectorAll('[data-desde]')) escrever(e, duracao(Date.now() - Number(e.dataset.desde)));
 }, 1000);
+if (som.ligado) void prepararSom();
+mostrarSom();
+mostrarMovimento();

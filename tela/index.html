@@ -4,15 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Oficina do Zelador</title>
+<link rel="icon" href="icone.svg">
 <link rel="stylesheet" href="estilo.css">
 <script src="app.js" type="module"></script>
 </head>
 <body>
-<header>
-  <h1>Oficina do Zelador</h1>
-  <p id="resumo" role="status">Abrindo a oficina…</p>
+<header class="salao">
+  <div class="fala">
+    <h1>Oficina do Zelador</h1>
+    <p id="resumo" role="status">Abrindo a oficina…</p>
+    <div class="botoes">
+      <button id="som" type="button" aria-pressed="false">Som da sineta</button>
+      <button id="movimento" type="button" aria-pressed="true">Animações</button>
+    </div>
+    <p id="som-preso" hidden>Clique na página para liberar o som.</p>
+  </div>
+  <div id="severino"></div>
+  <section class="quadro" aria-labelledby="titulo-quadro">
+    <h2 id="titulo-quadro">Esperando você</h2>
+    <ul id="ordens" role="list" tabindex="0" aria-labelledby="titulo-quadro"></ul>
+  </section>
 </header>
-<p id="aviso" role="alert" hidden></p>
-<main><ul id="sessoes"></ul></main>
+<p id="aviso" role="alert"></p>
+<main>
+  <h2 class="so-leitor">Bancadas</h2>
+  <ul id="sessoes" role="list"></ul>
+</main>
 </body>
 </html>

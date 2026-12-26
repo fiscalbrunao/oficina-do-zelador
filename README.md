@@ -2,7 +2,7 @@
 
 Escritório virtual autoral para acompanhar, ao vivo e no próprio PC, os agentes do Claude Code: quem trabalha, quem descansa e quem espera por você.
 
-**Estado:** fase 2. Funciona com uma lista simples. A oficina desenhada vem na fase 3. O plano está em [docs/PROJETO.md](docs/PROJETO.md).
+**Estado:** fase 3. O Severino fica no balcão e toca a sineta quando alguém espera por você; cada sessão é uma bancada e cada subagente, um aprendiz com seu ofício. O plano está em [docs/PROJETO.md](docs/PROJETO.md).
 
 ## Usar
 
@@ -28,7 +28,7 @@ node src/principal.ts projeto "C:\caminho\do\projeto" "Apelido"
 
 Com `--descricao` no fim, o nome da conversa também aparece na tela. Veja os outros comandos com `node src/principal.ts ajuda`.
 
-Se mudar a pasta da Oficina de lugar, rode `instalar` de novo. Para desligar tudo, `node src/principal.ts remover`.
+Se mudar a pasta da Oficina de lugar, rode `instalar` de novo. Para atualizar, rode `git pull` e abra a Oficina de novo. Para desligar tudo, `node src/principal.ts remover`.
 
 ## O que ela sabe
 
@@ -43,7 +43,8 @@ Só isto: tipo de aviso, categoria da ferramenta (lendo, editando, no terminal�
 ## Limites
 
 - Sessões na nuvem (claude.ai/code) não aparecem.
-- Testada em Linux. O teste no Windows ainda está pendente.
+- No Windows com o app do Claude, a sessão aparece. Falta confirmar ali o detalhe das ferramentas e dos aprendizes. Em Linux, tudo foi testado.
+- Depois de recarregar a página, o navegador só libera o som da sineta com um clique.
 
 ## Desenvolver
 

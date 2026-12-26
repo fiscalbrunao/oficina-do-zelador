@@ -14,6 +14,8 @@ const RITMO = { movimentada: 5_000, calma: 15_000, relogio: 1_000 } as const;
 const ARQUIVOS = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/desenho.js', ['desenho.js', 'text/javascript; charset=utf-8']],
+  ['/icone.svg', ['icone.svg', 'image/svg+xml']],
   ['/estilo.css', ['estilo.css', 'text/css; charset=utf-8']],
 ] as const);
 const PROTECOES = {

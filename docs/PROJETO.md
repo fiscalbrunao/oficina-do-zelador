@@ -1,6 +1,6 @@
-# Oficina do Zelador: projeto e processo (v0.6, só local)
+# Oficina do Zelador: projeto e processo (v0.7, só local)
 
-Escritório virtual autoral para acompanhar, ao vivo, os agentes do Claude Code em andamento no seu PC. Projeto aprovado em 26/12/2026; na mesma data, a nuvem saiu do escopo por decisão do dono. Fase atual: 2 (coletor), pronta em Linux e à espera do teste no Windows.
+Escritório virtual autoral para acompanhar, ao vivo, os agentes do Claude Code em andamento no seu PC. Projeto aprovado em 26/12/2026; na mesma data, a nuvem saiu do escopo por decisão do dono. Fase 2 (coletor) aprovada após o teste no Windows. Fase atual: 3 (oficina), pronta para avaliação.
 
 ## 1. O pedido
 
@@ -110,7 +110,7 @@ Em toda fase: testes primeiro, revisão antes de juntar, tudo em um repositório
 - Os hooks ficam na configuração do usuário, e o filtro descarta na hora tudo que não for projeto ligado ou Avulsas ligada. A pasta serve só para essa decisão e não é guardada.
 - A listagem traz o nome da conversa e a pasta. O coletor aproveita só id, tipo, status, motivo da espera e horário, e descarta o resto.
 - O caminho do usuário tem acento ("ã"): incluir nos testes.
-- **Pendente no Windows:** confirmar que os hooks do usuário disparam no app, porque a P1 rodou pelo terminal. Se não dispararem, a listagem sozinha ainda dá o estado, sem ferramentas nem aprendizes.
+- **Pendente no Windows** (a sessão do app já apareceu na tela, falta ver ferramentas e aprendizes)**:** confirmar que os hooks do usuário disparam no app, porque a P1 rodou pelo terminal. Se não dispararem, a listagem sozinha ainda dá o estado, sem ferramentas nem aprendizes.
 - Hooks assíncronos. Um coletor travado custaria até 0,48 s por chamada se fossem síncronos.
 
 **Limites da prova:** o veredito `P2_listagemFunciona` só confirmava que o comando rodava, não que achava sessões. Os 68 ms medem só o filtro, sem o que o Claude gasta para chamá-lo no Windows, e não houve medição do Claude sem hooks para comparar.
