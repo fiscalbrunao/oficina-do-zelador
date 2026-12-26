@@ -2,7 +2,7 @@
 
 Escritório virtual autoral para acompanhar, ao vivo e no próprio PC, os agentes do Claude Code: quem trabalha, quem descansa e quem espera por você.
 
-**Estado:** fase 3. O Severino fica no balcão e toca a sineta quando alguém espera por você; cada sessão é uma bancada e cada subagente, um aprendiz com seu ofício. O plano está em [docs/PROJETO.md](docs/PROJETO.md).
+**Estado:** fase 3. O Severino fica no balcão e toca a sineta quando alguém espera por você; cada sessão é uma bancada e cada subagente, um aprendiz com seu ofício. Quem está ocioso vai para o cantinho do descanso. O plano está em [docs/PROJETO.md](docs/PROJETO.md).
 
 ## Usar
 

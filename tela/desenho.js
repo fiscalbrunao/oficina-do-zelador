@@ -14,11 +14,11 @@ const CORTES = [
 ];
 
 const sortear = (id, casa, lista) => lista[parseInt(id.slice(casa, casa + 2), 16) % lista.length];
-const jeito = (id) => ({
+export const jeito = (id) => ({
   pele: sortear(id, 0, PELES), cabelo: sortear(id, 2, CABELOS), camisa: sortear(id, 4, CAMISAS), corte: sortear(id, 6, CORTES),
 });
 
-const braco = (pontos, cor, pele, largura = 12) => {
+export const braco = (pontos, cor, pele, largura = 12) => {
   const [x, y] = pontos.at(-1);
   return `<polyline points="${pontos.join(' ')}" fill="none" stroke="${cor}" stroke-width="${largura}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x}" cy="${y}" r="${largura * 0.55}" fill="${pele}"/>`;
 };
@@ -30,7 +30,7 @@ const ROSTOS = {
   sereno: '<path d="M-9-23Q-6-20-3-23M4-23Q7-20 10-23M-4-13Q1-9 6-13" fill="none" stroke="#2b1c16" stroke-width="1.8" stroke-linecap="round"/>',
 };
 
-function busto({ pele, cabelo, camisa, corte }, rosto, extra = '') {
+export function busto({ pele, cabelo, camisa, corte }, rosto, extra = '') {
   return `<path d="M-25 54V14Q-25 2-10 0H10Q25 2 25 14V54Z" fill="${camisa}"/>
     <path d="M10 0Q25 2 25 14V54H12Z" fill="#000" opacity=".16"/>
     <path d="M-14 54V20H14V54Z" fill="#5b4632"/><path d="M-14 20L-9 1M14 20L9 1" stroke="#5b4632" stroke-width="4"/>
@@ -90,7 +90,9 @@ const TRABALHOS = {
 const OCULOS = '<g fill="none" stroke="#33454a" stroke-width="2"><circle cx="-6.5" cy="-23" r="6"/><circle cx="7.5" cy="-23" r="6"/><path d="M-.5-23H1.5"/></g>';
 const CANECA = '<g transform="translate(18 6)"><path d="M208 118H224V134H208Z" fill="#f6efe0"/><path d="M224 121Q232 121 232 126 232 131 224 131" fill="none" stroke="#f6efe0" stroke-width="3"/><g class="vapor" fill="none" stroke="#f6efe0" stroke-width="2.4" stroke-linecap="round" opacity=".7"><path d="M212 112Q208 106 212 101 216 96 212 90"/><path d="M220 112Q216 106 220 101 224 96 220 90"/></g></g>';
 const QUEBRADA = '<path d="M150 138L186 128" stroke="#8a5a24" stroke-width="6" stroke-linecap="round"/><path d="M214 138L238 132" stroke="#8a5a24" stroke-width="6" stroke-linecap="round"/><path d="M234 122L252 128 247 141 229 135Z" fill="#8fa3a8"/><path d="M194 126L200 118M202 130L210 124M197 137L206 138" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>';
-const ombros = { e: [-21, 13], d: [21, 13] };
+export const ombros = { e: [-21, 13], d: [21, 13] };
+
+const VOLTO_JA = '<path d="M160 140L172 104M226 140L214 104" stroke="#8a5a24" stroke-width="4"/><rect x="146" y="102" width="94" height="30" rx="3" fill="#fffaf0"/><rect x="146" y="128" width="94" height="4" fill="#d9c9a6"/><text x="193" y="122" text-anchor="middle" font-size="17" font-family="Georgia, serif" fill="#2b1c16">Volto já</text>';
 
 function mestre(id, estado, ferramenta) {
   const j = jeito(id);
@@ -139,8 +141,9 @@ function aprendiz({ id, oficio, estado }, [x, y]) {
     <g transform="translate(0 -64) scale(.68)"><g class="${espera ? 'acena' : ''}">${braco([ombros.d, ...(espera ? [[36, -8], [32, -44]] : [[34, 30], [26, 32]])], j.camisa, j.pele)}</g></g></g>`;
 }
 
-export function desenharBancada({ id, estado, ferramenta, agentes }) {
-  const [atras, sobre] = mestre(id, estado, ferramenta);
+/** `fora`: o mestre está no cantinho do descanso. */
+export function desenharBancada({ id, estado, ferramenta, agentes }, fora = false) {
+  const [atras, sobre] = fora ? ['', VOLTO_JA] : mestre(id, estado, ferramenta);
   return `<svg viewBox="0 6 360 246" aria-hidden="true">
     <g class="${estado === 'chegando' ? 'entra' : ''}">${atras}</g>${TAMPO}${lamparina(!['saiu', 'sem-sinal'].includes(estado), id)}${sobre}
     ${estado === 'esperando' ? '<g class="chamado"><path d="M250 22H296Q304 22 304 30V56Q304 64 296 64H268L254 76V64H250Q242 64 242 56V30Q242 22 250 22Z" fill="#fff"/><path d="M273 31V46" stroke="#c23a1c" stroke-width="7" stroke-linecap="round"/><circle cx="273" cy="56" r="4" fill="#c23a1c"/></g>' : ''}

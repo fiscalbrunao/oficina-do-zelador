@@ -1,4 +1,5 @@
 import { CABEM, desenharBancada, desenharSeverino } from './desenho.js';
+import { Folga, NOMES } from './folga.js';
 
 const ESTADOS = {
   chegando: 'Chegando', trabalhando: 'Trabalhando', esperando: 'Esperando você', descansando: 'Descansando',
@@ -40,6 +41,7 @@ function tempo(desde) {
 function fazendo(x) {
   if (x.estado === 'esperando') return MOTIVOS[x.motivo] ?? ESTADOS.esperando;
   if (x.estado === 'sem-sinal') return `Sem sinal desde ${hora.format(x.ultimoSinal)}`;
+  if (x.estado === 'descansando' && x.canto) return `De folga, ${NOMES[x.canto]}`;
   return (x.estado === 'trabalhando' && FERRAMENTAS[x.ferramenta]) || ESTADOS[x.estado];
 }
 
@@ -68,17 +70,18 @@ function placa(s) {
   return div;
 }
 
-function atualizarBancada(s) {
+function atualizarBancada(sessao) {
+  const s = { ...sessao, canto: folga.onde(sessao.id) };
   const li = bancadas.get(s.id) ?? el('li');
   bancadas.set(s.id, li);
   if (li.className !== s.estado) li.className = s.estado;
-  const cena = JSON.stringify([s.estado, s.ferramenta, s.agentes.slice(0, CABEM).map((a) => [a.id, a.estado, a.oficio])]);
+  const cena = JSON.stringify([s.estado, s.ferramenta, s.canto !== null, s.agentes.slice(0, CABEM).map((a) => [a.id, a.estado, a.oficio])]);
   if (li.dataset.cena !== cena) {
     li.dataset.cena = cena;
     li.querySelector('svg')?.remove();
-    li.insertAdjacentHTML('afterbegin', desenharBancada(s));
+    li.insertAdjacentHTML('afterbegin', desenharBancada(s, s.canto !== null));
   }
-  const texto = JSON.stringify([s.projeto, s.descricao, s.motivo, s.desde, s.estado, s.ferramenta, s.agentes]);
+  const texto = JSON.stringify([s.projeto, s.descricao, s.motivo, s.desde, s.estado, s.ferramenta, s.canto, s.agentes]);
   if (li.dataset.texto !== texto) {
     li.dataset.texto = texto;
     li.querySelector('.placa')?.remove();
@@ -88,6 +91,7 @@ function atualizarBancada(s) {
 }
 
 function atualizarBancadas(sessoes) {
+  folga.atualizar(sessoes);
   const ids = new Set(sessoes.map((s) => s.id));
   for (const [id, li] of bancadas) if (!ids.has(id)) { li.remove(); bancadas.delete(id); }
   // Ordem de chegada: a bancada não muda de lugar quando o estado muda.
@@ -187,10 +191,14 @@ function atualizarSeverino(sessoes) {
 
 const avisar = (texto) => escrever($('aviso'), texto);
 
+let atuais = [];
+const folga = new Folga($('canto'), () => !animada);
+
 const fonte = new EventSource('/vivo');
 fonte.onmessage = ({ data }) => {
   const { sessoes, listagemOk } = JSON.parse(data);
   document.body.classList.remove('sem-contato');
+  atuais = sessoes;
   atualizarBancadas(sessoes);
   atualizarSeverino(sessoes);
   avisar(listagemOk === false ? 'O comando "claude agents" não respondeu. Os estados podem demorar a se corrigir.' : '');
@@ -200,6 +208,7 @@ fonte.onerror = () => {
   avisar('Sem contato com o coletor. O que aparece abaixo pode estar velho. Abra a Oficina de novo no terminal.');
 };
 setInterval(() => {
+  atualizarBancadas(atuais);
   for (const e of document.querySelectorAll('[data-desde]')) escrever(e, duracao(Date.now() - Number(e.dataset.desde)));
 }, 1000);
 if (som.ligado) void prepararSom();

@@ -1,4 +1,4 @@
-# Oficina do Zelador: projeto e processo (v0.7, só local)
+# Oficina do Zelador: projeto e processo (v0.8, só local)
 
 Escritório virtual autoral para acompanhar, ao vivo, os agentes do Claude Code em andamento no seu PC. Projeto aprovado em 26/12/2026; na mesma data, a nuvem saiu do escopo por decisão do dono. Fase 2 (coletor) aprovada após o teste no Windows. Fase atual: 3 (oficina), pronta para avaliação.
 
@@ -39,6 +39,8 @@ O que a Oficina tem de próprio: o conceito, a arte, o Severino como coordenador
 | Falhou | ferramenta quebrada | erro no turno |
 | Sem sinal | esmaecido, "desde as HH:MM" | silêncio de 3 min (12 com ferramenta aberta) |
 | Saiu | apaga a lamparina | fim da sessão, ou sumiu da listagem duas vezes seguidas |
+
+**Cantinho do descanso.** Depois de 5 segundos descansando, o mestre deixa a plaquinha "Volto já" na bancada e vai para o cantinho: cafezinho, garrafão de água, sofá ou dominó. Troca de canto a cada 20 a 60 segundos, por gosto próprio, e cochila no sofá depois de 30 minutos. Volta à bancada assim que a sessão recebe trabalho. É só encenação do estado "descansando": não consome nada do Claude. Cabem 8 pessoas; as demais descansam na própria bancada.
 
 ## 4. Arquitetura
 

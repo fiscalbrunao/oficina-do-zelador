@@ -33,7 +33,8 @@ button[aria-pressed=true]::after { content: ': sim' / ''; }
 #aviso:empty { padding: 0; }
 .sem-contato main svg, .sem-contato #severino { opacity: .45; }
 
-#sessoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 380px)); justify-content: center; gap: 36px 28px; max-width: 1320px; margin: 0 auto; padding: 36px 16px 56px; }
+#sessoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 380px)); justify-content: center; gap: 36px 28px; max-width: 1320px; margin: 0 auto; padding: 36px 16px; }
+#sessoes:empty { display: none; }
 .placa { margin-top: 2px; padding: 10px 14px; border-radius: 6px; background: #2b1a0e; }
 .linha { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
 .projeto { font-weight: 700; overflow-wrap: anywhere; }
@@ -47,9 +48,20 @@ button[aria-pressed=true]::after { content: ': sim' / ''; }
 .falhou .estado { color: #ffab94; font-weight: 700; }
 .sem-sinal > svg, .saiu > svg { opacity: .5; filter: grayscale(.7); }
 svg .sem-sinal { opacity: .5; }
+
+.cantinho { max-width: 1320px; margin: 0 auto; padding: 20px 16px 56px; }
+#canto { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; border: 10px solid #5d2d22; border-radius: 8px; overflow: hidden; background: #5d2d22; }
+.gente { position: absolute; inset: 0; }
+.pessoa { position: absolute; left: 0; top: 0; transition: transform linear; }
+.pessoa.indo { opacity: 0; transition: opacity .3s; }
+/* O ponto de apoio são os pés, a 122/128 da altura do desenho. */
+.corpo { position: absolute; width: 100%; aspect-ratio: 90 / 128; left: -50%; bottom: 0; translate: 0 4.7%; }
+.corpo.virado { scale: -1 1; }
+.nome { position: absolute; top: 5px; left: 0; translate: -50% 0; padding: 0 7px; border-radius: 4px; background: #2b1a0e; font-size: 13px; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 860px) {
+  #canto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #sessoes { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
   #sessoes > li { width: 100%; max-width: 400px; justify-self: center; }
 }
@@ -64,7 +76,8 @@ svg .sem-sinal { opacity: .5; }
   .quadro { max-width: none; grid-row: 2; }
 }
 
-svg :is(.vaivem, .bate, .acena, .gira, .toca, .mira, .chamado, .vapor, .sopro) { transform-box: fill-box; }
+svg :is(.vaivem, .bate, .acena, .gira, .toca, .mira, .chamado, 
+  .vapor, .sopro, .bebe, .passo-a, .passo-b, .respira, .rabo, .bolhas, .notas) { transform-box: fill-box; }
 .parada svg * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: no-preference) {
   .vaivem { animation: vaivem 1.5s ease-in-out infinite alternate; }
@@ -72,7 +85,14 @@ svg :is(.vaivem, .bate, .acena, .gira, .toca, .mira, .chamado, .vapor, .sopro) {
   .acena { transform-origin: 0 100%; animation: acena .6s ease-in-out infinite alternate; }
   .gira { transform-origin: 50% 50%; animation: gira 2.4s linear infinite; }
   .mira { transform-origin: 0 100%; animation: acena 2.6s ease-in-out infinite alternate; }
-  .vapor, .sopro { animation: some 1.8s ease-in-out infinite alternate; }
+    .bebe { transform-origin: 100% 100%; animation: bebe 2.8s ease-in-out infinite; }
+  .passo-a { transform-origin: 50% 0; animation: passo .38s ease-in-out infinite alternate; }
+  .passo-b { transform-origin: 50% 0; animation: passo .38s ease-in-out infinite alternate-reverse; }
+  .respira { transform-origin: 50% 100%; animation: respira 2.2s ease-in-out infinite alternate; }
+  .rabo { transform-origin: 0 100%; animation: acena 1.1s ease-in-out infinite alternate; }
+  .notas { animation: pula 1.2s ease-in-out infinite alternate; }
+  .servindo-agua .bolhas { animation: sobe 1.6s ease-in infinite; }
+  .vapor, .sopro, .pinga { animation: some 1.8s ease-in-out infinite alternate; }
   .toca { transform-origin: 50% 0; animation: toca .45s ease-in-out infinite alternate; }
   .chamado { animation: pula .6s ease-in-out infinite alternate; }
   .entra { animation: entra .9s ease-out; }
@@ -84,4 +104,8 @@ svg :is(.vaivem, .bate, .acena, .gira, .toca, .mira, .chamado, .vapor, .sopro) {
 @keyframes some { from { opacity: .25; } to { opacity: .85; } }
 @keyframes toca { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
 @keyframes pula { to { transform: translateY(-6px); } }
+@keyframes bebe { 0%, 45%, 100% { transform: translate(6px, 20px); } 65%, 85% { transform: none; } }
+@keyframes passo { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+@keyframes respira { to { transform: scaleY(1.07); } }
+@keyframes sobe { from { transform: translateY(12px); } to { transform: translateY(-26px); opacity: 0; } }
 @keyframes entra { from { transform: translateX(-120px); opacity: 0; } }
